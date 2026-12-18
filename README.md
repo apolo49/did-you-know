@@ -189,6 +189,14 @@ after manual accumulation), missing `index`, broken JSON, sub-path URLs, and ren
 - [ ] Set `factsPerDay` above the eligible count: all facts shown; set it to 0/negative/non-integer: warning and fallback/clamp.
 - [ ] Hard-reload after editing facts: `cache: "no-cache"` fetches fresh JSON.
 
+### Troubleshooting: options not applied
+
+Component-only plugins receive config options through Quartz's `init(options)` hook. This plugin exports `init` and keeps the resolved options available to the component constructor, so it works whether Quartz passes options to the constructor or only to `init`. If the site still loads `did-you-know.json` with 5 facts:
+
+- Rebuild and republish the plugin (`bun run build`), and make sure Quartz loads the new `dist/` (reinstall/update the plugin or clear the plugin cache). A stale published `dist/` still uses the defaults.
+- Check the options are on the did-you-know entry and use the manifest names (`sources`, `factsPerDay`, `seedSalt`, `linkFactsTogether`).
+- Look in the Network tab for the fact-file request. If it still requests `/static/did-you-know.json`, the running page is the old build/plugin.
+
 ### Known limitations
 
 - Backlinks, explorer, and search are build-time artifacts and do not see client-side synthetic edges.

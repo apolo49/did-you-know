@@ -1,30 +1,17 @@
-import { QuartzTransformerPlugin, QuartzFilterPlugin, QuartzEmitterPlugin, QuartzComponent } from '@quartz-community/types';
-export { PageGenerator, PageMatcher, QuartzComponent, QuartzComponentConstructor, QuartzComponentProps, QuartzEmitterPlugin, QuartzFilterPlugin, QuartzPageTypePlugin, QuartzPageTypePluginInstance, QuartzTransformerPlugin, StringResource, VirtualPage } from '@quartz-community/types';
-import { ExampleTransformerOptions, ExampleFilterOptions, ExampleEmitterOptions, PreparedFact, GraphData, ResolvedDidYouKnowOptions } from './types.js';
-export { DidYouKnowOptions, Fact, GraphEntry, defaultDidYouKnowOptions, resolveDidYouKnowOptions } from './types.js';
 export { DidYouKnow, DidYouKnowComponentOptions } from './components/index.js';
+import { DidYouKnowOptions, PreparedFact, GraphData, ResolvedDidYouKnowOptions } from './types.js';
+export { Fact, GraphEntry, defaultDidYouKnowOptions, resolveDidYouKnowOptions } from './types.js';
+export { PageGenerator, PageMatcher, QuartzComponent, QuartzComponentConstructor, QuartzComponentProps, QuartzEmitterPlugin, QuartzFilterPlugin, QuartzPageTypePlugin, QuartzPageTypePluginInstance, QuartzTransformerPlugin, StringResource, VirtualPage } from '@quartz-community/types';
 
 /**
- * Example transformer showing remark/rehype usage and resource injection.
+ * Quartz entry point for component-only plugins.
+ *
+ * Quartz merges the manifest defaults with the plugin's config `options` and
+ * calls this with the result. Store the resolved options so the component can
+ * use them even when it is constructed without arguments. Without this hook,
+ * component-only plugin options can be dropped before the component runs.
  */
-declare const ExampleTransformer: QuartzTransformerPlugin<Partial<ExampleTransformerOptions>>;
-
-/**
- * Example filter that removes drafts, tagged pages, and excluded path prefixes.
- */
-declare const ExampleFilter: QuartzFilterPlugin<Partial<ExampleFilterOptions>>;
-
-/**
- * Example emitter that writes a JSON manifest of content metadata.
- */
-declare const ExampleEmitter: QuartzEmitterPlugin<Partial<ExampleEmitterOptions>>;
-
-interface ExampleComponentOptions {
-    prefix?: string;
-    suffix?: string;
-    className?: string;
-}
-declare const _default: (opts?: ExampleComponentOptions) => QuartzComponent;
+declare function init(options?: Partial<DidYouKnowOptions>): void;
 
 interface SelectionInput {
     /** Validated facts (hidden/`from` may still be present; they are filtered here). */
@@ -262,4 +249,4 @@ declare function isValidSourceName(source: string): boolean;
  */
 declare function loadFacts(sources: readonly string[], urlForSource: FactsUrlResolver, fetchImpl?: typeof fetch): Promise<FactLoadResult>;
 
-export { type BaseLinks, _default as ExampleComponent, type ExampleComponentOptions, ExampleEmitter, ExampleEmitterOptions, ExampleFilter, ExampleFilterOptions, ExampleTransformer, ExampleTransformerOptions, type FactFileEntry, type FactLoadResult, type FactParseResult, type FactsUrlResolver, GraphData, INDEX_SLUG, type LinkSegment, type MarkupSegment, PreparedFact, ResolvedDidYouKnowOptions, type ResolvedSegment, type Selection, type SelectionInput, type SlugResolver, type TextSegment, buildDeck, createSlugResolver, dayNumber, factsUrlForRequest, hashString32, isGraphData, isRecord, isValidSourceName, loadFacts, mergeFactFiles, mixSeed, mulberry32, normaliseSlug, parseFactFile, parseUtcDay, parseWikilinks, patchContentIndex, pathToRoot, relativeUrl, resolveStaticUrl, resolvedSlugs, selectFacts, shuffle, simplifySlug, siteRootFromContentIndexUrl, slugFromUrl, sortFactsById, staticRelativePath };
+export { type BaseLinks, DidYouKnowOptions, type FactFileEntry, type FactLoadResult, type FactParseResult, type FactsUrlResolver, GraphData, INDEX_SLUG, type LinkSegment, type MarkupSegment, PreparedFact, ResolvedDidYouKnowOptions, type ResolvedSegment, type Selection, type SelectionInput, type SlugResolver, type TextSegment, buildDeck, createSlugResolver, dayNumber, factsUrlForRequest, hashString32, init, isGraphData, isRecord, isValidSourceName, loadFacts, mergeFactFiles, mixSeed, mulberry32, normaliseSlug, parseFactFile, parseUtcDay, parseWikilinks, patchContentIndex, pathToRoot, relativeUrl, resolveStaticUrl, resolvedSlugs, selectFacts, shuffle, simplifySlug, siteRootFromContentIndexUrl, slugFromUrl, sortFactsById, staticRelativePath };

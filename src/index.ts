@@ -1,18 +1,6 @@
-export { ExampleTransformer } from "./transformer";
-export { ExampleFilter } from "./filter";
-export { ExampleEmitter } from "./emitter";
-export { default as ExampleComponent } from "./components/ExampleComponent";
-
 export { DidYouKnow } from "./components/DidYouKnow";
 export type { DidYouKnowComponentOptions } from "./components/DidYouKnow";
-
-export type {
-  ExampleTransformerOptions,
-  ExampleFilterOptions,
-  ExampleEmitterOptions,
-} from "./types";
-
-export type { ExampleComponentOptions } from "./components/ExampleComponent";
+export { init } from "./plugin-options";
 
 export { defaultDidYouKnowOptions, resolveDidYouKnowOptions } from "./types";
 export type {

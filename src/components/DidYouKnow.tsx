@@ -8,11 +8,8 @@ import style from "./styles/did-you-know.scss";
 import bootstrapScript from "./scripts/bootstrap.inline.ts";
 // @ts-expect-error - inline script import handled by Quartz bundler
 import clientScript from "./scripts/client.inline.ts";
-import {
-  resolveDidYouKnowOptions,
-  type DidYouKnowOptions,
-  type ResolvedDidYouKnowOptions,
-} from "../types";
+import { type DidYouKnowOptions, type ResolvedDidYouKnowOptions } from "../types";
+import { getBuildOptions, resolveComponentOptions } from "../build-options";
 
 export type DidYouKnowComponentOptions = Partial<DidYouKnowOptions>;
 
@@ -34,7 +31,7 @@ const withOptions = (script: string, options: ResolvedDidYouKnowOptions): string
  * additionally guards on body[data-slug] and the presence of the container.
  */
 const DidYouKnow = ((userOptions?: Partial<DidYouKnowOptions>) => {
-  const options = resolveDidYouKnowOptions(userOptions);
+  const options = resolveComponentOptions(userOptions, getBuildOptions());
 
   const Component: QuartzComponent = (props: QuartzComponentProps) => {
     if (props.fileData.slug !== "index") return null;
