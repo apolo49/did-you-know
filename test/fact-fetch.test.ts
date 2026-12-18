@@ -146,6 +146,44 @@ describe("loadFacts", () => {
     expect(result.facts).toEqual([]);
   });
 
+  it("skips a source whose URL cannot be constructed without warning", async () => {
+    const calls: string[] = [];
+    const fetchImpl = fakeFetch(
+      {
+        "https://h/repo/static/a.json": response([{ id: "a", text: "A" }]),
+      },
+      calls,
+    );
+
+    const result = await loadFacts(
+      ["a.json", "bad.json"],
+      (source) => {
+        if (source === "bad.json") {
+          throw new TypeError("Failed to construct 'URL': Invalid URL");
+        }
+        return `https://h/repo/static/${source}`;
+      },
+      fetchImpl,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.facts.map((fact) => fact.id)).toEqual(["a"]);
+    expect(calls).toEqual(["https://h/repo/static/a.json"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("skips a source that fetch rejects with an invalid URL without warning", async () => {
+    const fetchImpl = (async () => {
+      throw new TypeError("Failed to construct 'URL': Invalid URL");
+    }) as unknown as typeof fetch;
+
+    const result = await loadFacts(["bad.json"], () => "bad json", fetchImpl);
+
+    expect(result.ok).toBe(false);
+    expect(result.facts).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("skips invalid source names without fetching them", async () => {
     const calls: string[] = [];
     const fetchImpl = fakeFetch(

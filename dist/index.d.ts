@@ -258,6 +258,9 @@ declare function isValidSourceName(source: string): boolean;
  * Fetch all fact files in parallel and merge them. One failing file is warned
  * about and skipped; the others still load. `ok` is false only if every source
  * failed, which tells the graph patch to leave the content index untouched.
+ *
+ * A source whose URL cannot be constructed is skipped silently: there is no
+ * useful request to make, and warning on every SPA navigation would be noise.
  */
 declare function loadFacts(sources: readonly string[], urlForSource: FactsUrlResolver, fetchImpl?: typeof fetch): Promise<FactLoadResult>;
 
