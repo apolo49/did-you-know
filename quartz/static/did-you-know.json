@@ -1,0 +1,44 @@
+[
+  {
+    "id": "temple-rebuilt",
+    "text": "Placeholder: the [[Places/Example-Temple]] was rebuilt more than once according to this sample fact."
+  },
+  {
+    "id": "founding-oath",
+    "text": "Placeholder: the [[Factions/Example-Order|Example Order]] swore its founding oath on a broken shield in this sample fact."
+  },
+  {
+    "id": "great-fire",
+    "text": "Placeholder: the [[Events/Example-Fire#The-Big-Burn|Big Burn]] changed the harbor district in this sample fact."
+  },
+  {
+    "id": "wizard-spell",
+    "text": "Placeholder: [[People/Example-Wizard#Spellcraft|the Example Wizard]] is said to have studied a forbidden spell in this sample fact."
+  },
+  {
+    "id": "missing-page",
+    "text": "Placeholder: this fact links to [[Places/Not-A-Real-Temple|a temple that does not exist]] to show unresolved-link handling."
+  },
+  {
+    "id": "future-fact",
+    "text": "Placeholder: this fact is hidden until 2027-01-01 and demonstrates the from field.",
+    "from": "2027-01-01"
+  },
+  {
+    "id": "hidden-fact",
+    "text": "Placeholder: this fact is excluded from every deck by the hidden flag.",
+    "hidden": true
+  },
+  {
+    "id": "two-links",
+    "text": "Placeholder: a single fact can cite [[Places/Example-Temple]] and [[Events/Example-Fire]] together, forming a graph cluster when linkFactsTogether is on."
+  },
+  {
+    "id": "no-links",
+    "text": "Placeholder: this fact has no wikilinks, so it adds no graph edges."
+  },
+  {
+    "id": "malformed-markup",
+    "text": "Placeholder: an unclosed marker like [[Places/Example-Temple is rendered as literal text."
+  }
+]

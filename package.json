@@ -1,19 +1,21 @@
 {
-  "name": "@quartz-community/plugin-template",
-  "version": "0.1.0",
-  "description": "Template repository for Quartz community plugins.",
+  "name": "quartz-plugin-did-you-know",
+  "version": "1.0.0",
+  "description": "Quartz v5 community plugin: a deterministic daily 'Did you know' fact list on the front page, with synthetic graph links.",
   "type": "module",
   "license": "MIT",
   "author": "Quartz Community",
   "homepage": "https://quartz.jzhao.xyz",
   "repository": {
     "type": "git",
-    "url": "https://github.com/quartz-community/plugin-template"
+    "url": "https://github.com/quartz-community/did-you-know"
   },
   "keywords": [
     "quartz",
     "quartz-plugin",
-    "plugin-template",
+    "did-you-know",
+    "daily",
+    "graph",
     "remark",
     "rehype",
     "mdast",
@@ -48,11 +50,11 @@
     "dev": "tsup --watch",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier . --check",
-    "test": "vitest run",
+    "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run lint && npm run format && npm run test",
-    "release": "npm run build && changeset publish",
-    "prepublishOnly": "npm run build"
+    "check": "bun run typecheck && bun run lint && bun run format && bun run test",
+    "release": "bun run build && changeset publish",
+    "prepublishOnly": "bun run build"
   },
   "peerDependencies": {
     "preact": "^10.0.0",
@@ -77,8 +79,10 @@
     "@types/node": "^24.10.0",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
+    "bun-types": "^1.4.5",
     "eslint": "^8.57.0",
     "eslint-config-prettier": "^9.1.0",
+    "happy-dom": "^21.0.4",
     "hast-util-to-jsx-runtime": "^2.3.6",
     "mdast-util-find-and-replace": "^3.0.2",
     "preact": "^10.28.2",
@@ -91,33 +95,50 @@
     "typescript": "^5.9.3",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.1.0",
-    "vfile": "^6.0.3",
-    "vitest": "^2.1.9"
+    "vfile": "^6.0.3"
   },
   "quartz": {
-    "name": "plugin-template",
-    "displayName": "Plugin Template",
-    "category": "transformer",
+    "name": "did-you-know",
+    "displayName": "Did You Know",
+    "category": [
+      "component"
+    ],
     "version": "1.0.0",
     "quartzVersion": ">=5.0.0",
     "dependencies": [],
     "defaultOrder": 50,
     "defaultEnabled": true,
-    "defaultOptions": {},
+    "defaultOptions": {
+      "sources": [
+        "did-you-know.json"
+      ],
+      "factsPerDay": 5,
+      "seedSalt": "",
+      "linkFactsTogether": false
+    },
     "optionSchema": {
-      "highlightToken": {
-        "type": "enum",
-        "values": [
-          "==",
-          "**",
-          "~~"
-        ]
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "factsPerDay": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "seedSalt": {
+        "type": "string"
+      },
+      "linkFactsTogether": {
+        "type": "boolean"
       }
     },
     "components": {
-      "ExampleComponent": {
-        "displayName": "Example Component",
-        "defaultPosition": "right",
+      "DidYouKnow": {
+        "displayName": "Did You Know",
+        "defaultPosition": "bottom",
         "defaultPriority": 50
       }
     }

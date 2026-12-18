@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ExampleFilter } from "../src/filter";
 import { createCtx, createProcessedContent } from "./helpers";
 

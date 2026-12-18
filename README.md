@@ -1,29 +1,203 @@
-# Quartz Community Plugin Template
+# Did You Know — Quartz v5 Community Plugin
 
-Production-ready template for building, testing, and publishing Quartz community plugins. It mirrors
-Quartz's native plugin patterns and uses a factory-function API similar to Astro integrations:
-plugins are created by functions that return objects with `name` and lifecycle hooks.
+A Quartz v5 community plugin that renders a deterministic, Wikipedia-style "Did you know" list on the
+front page and adds synthetic graph edges from the `index` entry to the pages cited by today's facts.
+Everything dynamic happens in the browser: facts are fetched from the site's `static/` folder, a
+seeded daily deck is selected in UTC, and the content index is patched before Quartz's Graph component
+reads it.
+
+This repository was derived from the Quartz community plugin template; the `Example*` modules and
+sections remain as reference for the template conventions.
 
 ## Highlights
 
-- ✅ Quartz-compatible transformer/filter/emitter examples
-- ✅ TypeScript-first with exported types for consumers
-- ✅ `tsup` bundling + declaration output
-- ✅ Pre-built `dist/` ships in the repo — instant installation for users
-- ✅ Vitest testing setup with example tests
-- ✅ Linting/formatting with ESLint + Prettier
-- ✅ CI workflow for checks and npm publishing
-- ✅ Demonstrates CSS/JS resource injection and remark/rehype usage
+- ✅ Deterministic daily selection (same facts for everyone on the same UTC day, no repeats until the deck cycles)
+- ✅ Pure, testable TypeScript modules (selection, markup parsing, slug normalisation, graph patching)
+- ✅ Client-rendered `<ul>`/`<li>` with safe DOM construction (`createElement`/`textContent`, no `innerHTML`)
+- ✅ Synthetic, per-day graph edges on the front page, with optional fact clustering
+- ✅ SPA-navigation aware (renders on `nav`, clears stale DOM, runs once per page load)
+- ✅ TypeScript-first with exported types, `tsup` bundling + declarations, ESLint/Prettier
+- ✅ Bun test (`bun:test`) suite incl. happy-dom DOM and fetch-interception tests
+- ✅ Demonstrates CSS/JS resource injection and remark/rehype usage through the template examples
 
 ## Getting started
 
 ```bash
-npm install
-npm run build
+bun install
+bun run build
 ```
 
 > [!important]
 > After building, the `dist/` directory should be committed to the repository. It is not gitignored, as Quartz uses it for pre-built distribution.
+
+## Did You Know
+
+### What it does
+
+On `index` only, the plugin renders an empty `<div id="did-you-know">` that the client fills with a
+`<ul>` of `<li>` facts. Each fact may contain wikilink-style markup (`[[slug]]`, `[[slug|label]]`,
+`[[slug#heading]]`, `[[slug#heading|label]]`); targets that exist in the content index become real
+relative links, and unresolved targets render as plain text with one warning per slug.
+
+The same selection is used to add today's resolved page slugs to the `index` entry's `links` in the
+content index, so the local and global graphs show daily-changing edges from the front page. With
+`linkFactsTogether: true`, pages cited within the same fact are also linked to each other.
+
+### Install
+
+This package is a Quartz community plugin. Build it and install/register it the same way you would
+any other community plugin (for a local checkout, point Quartz at the built package or copy `dist/`
+into your site's plugin loading path):
+
+```bash
+bun install
+bun run build
+```
+
+Then configure it (see next section). The example data file lives at
+`quartz/static/did-you-know.json` in this repository; copy it (or your own) to
+`quartz/static/` in your Quartz site.
+
+### Configure
+
+`quartz.config.ts` (or the equivalent YAML config) — options are optional and defaults are merged:
+
+```ts
+import { DidYouKnow } from "quartz-plugin-did-you-know";
+
+export default {
+  // ...existing Quartz config
+  plugins: [
+    // ...existing plugins
+    DidYouKnow({
+      sources: ["did-you-know.json"], // single file names, relative to quartz/static/
+      factsPerDay: 5, // 1..100; invalid values fall back/clamp with a warning
+      seedSalt: "", // change it to reshuffle all decks
+      linkFactsTogether: false, // true links pages cited by the same fact
+    }),
+  ],
+};
+```
+
+And add the component to your layout (it renders only when the page slug is `index`):
+
+```tsx
+// quartz.layout.ts
+import * as Component from "./quartz/components";
+
+export default sharedPageComponents +
+  {
+    // ...existing layout keys
+    afterBody: [Component.DidYouKnow()],
+  };
+```
+
+If your Quartz version exposes the plugin component through the plugin registry instead, use that
+registry's component name (`DidYouKnow`); the component itself is the default export of
+`src/components/DidYouKnow.tsx` and is re-exported from `src/components/index.ts`.
+
+### Fact files and schema
+
+- Place JSON arrays in `quartz/static/<file-name>.json`; Quartz copies `static/` to
+  `<site-root>/static/` in the build output, next to `contentIndex.json`.
+- `sources` is an array of single file names (default `["did-you-know.json"]`). All files are fetched
+  in parallel and merged; a bad file is warned about and skipped, and all-failing leaves the graph
+  untouched. Names must not contain `/`, `\`, NUL, or be `.`/`..` (they cannot escape `static/`).
+- Each entry: `{ "id": string, "text": string, "from"?: "YYYY-MM-DD", "hidden"?: boolean }`.
+  `id` must be non-empty and unique across files (first wins, warning); `text` must be non-empty;
+  `from` is a UTC date (fact eligible on/after that day); `hidden` excludes the fact. Invalid
+  entries are skipped with a warning naming the index/id, never thrown.
+- Markup forms: `[[slug]]`, `[[slug|label]]`, `[[slug#heading]]`, `[[slug#heading|label]]`.
+  Unclosed `[[` and empty targets are literal text. An optional `from`/`hidden` example and every
+  markup form (including an unresolved link and a malformed marker) are in
+  `quartz/static/did-you-know.json`.
+
+### Options
+
+| Option              | Type       | Default                 | Description                                                                         |
+| ------------------- | ---------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| `sources`           | `string[]` | `["did-you-know.json"]` | Single JSON file names under `quartz/static/`, fetched in parallel and merged.      |
+| `factsPerDay`       | `number`   | `5`                     | Facts per day; must be a positive integer, clamped to 100 with a warning otherwise. |
+| `seedSalt`          | `string`   | `""`                    | Extra string mixed into the deck seed; change it to reshuffle cycles.               |
+| `linkFactsTogether` | `boolean`  | `false`                 | When true, link pages cited within the same fact to each other in the graph.        |
+
+### How selection works
+
+1. Load and validate all sources; filter out `hidden` and facts whose `from` is after today.
+2. Sort eligible facts by `id` with a locale-independent comparison (so file/merge order cannot matter).
+3. Let `N` be the eligible count and `perDay = min(factsPerDay, N)`. If `N === 0`, render nothing
+   and make no graph changes.
+4. `daysPerCycle = floor(N / perDay)`, `cycle = floor(dayNumber / daysPerCycle)`,
+   `slot = dayNumber % daysPerCycle`.
+5. Build a Fisher–Yates deck for that cycle with mulberry32 seeded by a hash of `cycle` and
+   `seedSalt`; today's facts are `deck.slice(slot * perDay, (slot + 1) * perDay)`.
+6. The `N % perDay` leftover facts are not shown in that cycle and are reshuffled into the next one.
+
+`dayNumber` is `floor(epochMs / 86_400_000)` (UTC), never local getters. Decks are memoised per
+`(cycle, N, salt)` for the page load, and the selection is fetched/cached once and shared by the
+list and the graph. Two browsers in different time zones at the same UTC instant see the same facts;
+they change at 00:00 UTC.
+
+### Graph integration and limitations
+
+- The client intercepts the `contentIndex.json` fetch (or chains `window.fetchData`) and replaces the
+  `index` entry's `links` with `original links + today's resolved fact slugs`, deduplicated. Only
+  real index keys are added, anchors are stripped for edges, and the `index` self-link is not added.
+  Original links are recorded once in a `WeakMap`, so re-patching (SPA navs, double execution)
+  replaces rather than accumulates. Failures return the data untouched and warn.
+- Only the Graph sees these synthetic links. Backlinks, the explorer, and search are generated at
+  build time and are unaffected; do not expect today's facts to appear there.
+- Facts and links are client-side: the JSON must be served by the site, and the graph must consume
+  the patched index (Quartz's standard `fetchData`/contentIndex flow). If a consumer fetches the
+  index independently and bypasses the plugin's patch, it will not see the edges.
+
+### SPA behaviour
+
+The client listens for Quartz's `nav` (re-render) and `prenav` (clear stale DOM) events, replaces the
+container's children on every render, and guards with a `bound` flag so first load does not run the
+logic twice. Listeners are intentionally persistent for the page load (Quartz clears
+`window.addCleanup` per navigation and does not re-run body scripts); navigating away discards the
+old DOM, and returning to `index` re-renders. There are no timers or inline handlers.
+
+### Testing
+
+```bash
+bun install
+bun test          # bun:test, incl. pure modules, happy-dom rendering, fetch interception
+bun run typecheck
+bun run lint
+bun run format
+bun run build
+```
+
+Selection tests inject the clock (`selectFacts` takes a `Date`), so CI does not depend on the real
+date. Coverage includes determinism, day boundaries (23:59:59.999 vs 00:00:00.000 UTC), `N=0/1/<perDay`,
+no repeats within a cycle, full-cycle coverage, file-order independence, duplicate ids, `from`/`hidden`,
+markup forms/malformed input, unresolved slugs, anchor stripping, idempotent patching (twice, and
+after manual accumulation), missing `index`, broken JSON, sub-path URLs, and render idempotence.
+
+### Manual QA checklist
+
+- [ ] Override the clock (or use a test/temporary build) for two consecutive UTC days: facts and graph edges change; within a cycle no fact repeats.
+- [ ] Open the same UTC instant in two time zones: identical list.
+- [ ] Deploy under a GitHub Pages sub-path (`/<repo>/`): facts load, links resolve, no `/static/...` root-relative URLs.
+- [ ] Navigate away from `index` and back: no stale list, exactly one render per page load, graph edges do not accumulate.
+- [ ] On `index`, the graph's index node shows the original links plus exactly today's fact pages (and clusters if enabled); other pages are unchanged.
+- [ ] Add an unresolved link: it renders as text, warns once, and is absent from graph edges.
+- [ ] Break one JSON file: the other still loads, a single warning appears, page/graph do not break.
+- [ ] Make every fact file fail: graph/index links stay original, warning shown, no rejected promise.
+- [ ] Set `factsPerDay` above the eligible count: all facts shown; set it to 0/negative/non-integer: warning and fallback/clamp.
+- [ ] Hard-reload after editing facts: `cache: "no-cache"` fetches fresh JSON.
+
+### Known limitations
+
+- Backlinks, explorer, and search are build-time artifacts and do not see client-side synthetic edges.
+- The plugin patches the content index consumed by Quartz's graph; custom graph code that bypasses
+  `fetchData`/the contentIndex fetch will not see the edges.
+- The daily deck's leftover facts wait for the next cycle (documented above); facts with future `from`
+  are simply ineligible until that day.
+- Unresolved wikilinks render as text (no broken links) and are excluded from edges.
+- There is no server-side/SSR rendering; the list appears after the client script runs.
 
 ## Build and Distribution
 
@@ -164,15 +338,15 @@ ExampleEmitter({
 ## Testing
 
 ```bash
-npm test
+bun test
 ```
 
 ## Build and lint
 
 ```bash
-npm run build
-npm run lint
-npm run format
+bun run build
+bun run lint
+bun run format
 ```
 
 ## Publishing
