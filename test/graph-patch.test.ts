@@ -66,6 +66,53 @@ describe("patchContentIndex", () => {
     expect(patched["notes/gamma"]?.links).toEqual([]);
   });
 
+  it("resolves bare page names in subfolders and adds them as edges", () => {
+    const data: GraphData = {
+      index: entry("Home", ["index-base"]),
+      "characters/atiri": entry("Atiri"),
+      "places/mount-aemi": entry("Mount Aemi"),
+    };
+    const selection = selectionFor(["See [[Atiri]] and [[Mount Aemi]]."]);
+
+    const patched = patchContentIndex(
+      data,
+      selection,
+      resolveDidYouKnowOptions({}),
+      new WeakMap<object, readonly string[]>(),
+    );
+
+    expect(sorted(indexEntry(patched).links)).toEqual([
+      "characters/atiri",
+      "index-base",
+      "places/mount-aemi",
+    ]);
+  });
+
+  it("resolves filenames and partial paths with .md and adds them as edges", () => {
+    const data: GraphData = {
+      index: entry("Home", []),
+      "characters/atimo": { slug: "characters/atimo", title: "Atiri", links: [] },
+      "characters/places/atiri": {
+        slug: "characters/places/atiri",
+        title: "Deep Atiri",
+        links: [],
+      },
+    };
+    const selection = selectionFor(["The hero is [[atimo]] and [[Places/Atiri.md]]."]);
+
+    const patched = patchContentIndex(
+      data,
+      selection,
+      resolveDidYouKnowOptions({}),
+      new WeakMap<object, readonly string[]>(),
+    );
+
+    expect(sorted(indexEntry(patched).links)).toEqual([
+      "characters/atimo",
+      "characters/places/atiri",
+    ]);
+  });
+
   it("strips anchors, skips ghosts and never adds a self-link", () => {
     const data = fixture();
     const selection = selectionFor([

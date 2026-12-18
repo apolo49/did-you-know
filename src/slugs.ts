@@ -1,4 +1,9 @@
-import { slugifyPath } from "@quartz-community/utils";
+import {
+  slugifyPath,
+  transformLink,
+  type FullSlug,
+  type TransformOptions,
+} from "@quartz-community/utils";
 import { parseWikilinks } from "./markup";
 import type { GraphData } from "./types";
 
@@ -43,7 +48,7 @@ export function pathToRoot(slug: string): string {
 export function simplifySlug(slug: string): string {
   const value = slug.trim();
   if (value === "index") return "/";
-  if (value.endsWith("/index")) return `${value.slice(0, -"/index".length)}/`;
+  if (value.endsWith("/index")) return `${value.slice(0, "/index".length * -1)}/`;
   const withoutLeading = value.replace(/^\/+/, "");
   return withoutLeading === "" ? "/" : withoutLeading;
 }
@@ -69,9 +74,21 @@ export function fallbackLabel(slug: string): string {
 }
 
 /**
- * Resolve wikilink text against the content index.
+ * Resolve wikilink text against the content index using Quartz's own link
+ * matcher.
  *
- * Matching is exact after normalising both the link target and each index key.
+ * `transformLink` from @quartz-community/utils is the same utility crawl-links
+ * uses. With strategy "shortest" it applies Quartz's filename/path resolution
+ * (unique basename, folder/index, path suffix) and returns the href relative to
+ * the current page. The content index is keyed by slug, so build an href -> key
+ * map once per resolver.
+ *
+ * This intentionally does not use display titles, aliases, or permalinks: those
+ * are not part of the runtime content index (aliases/permalinks are build-time
+ * concepts), and fact links are filenames/partial paths. Ambiguous targets fall
+ * back to a literal href in transformLink; if that href is not a content-index
+ * key, the target remains unresolved.
+ *
  * Unresolved targets become text segments (the caller renders them without a link)
  * and report the raw slug through `onUnresolved` so the client can warn once per
  * page load. Link targets with `#anchors` keep the anchor on the href but the
@@ -97,16 +114,32 @@ export interface SlugResolver {
   resolve(text: string): readonly ResolvedSegment[];
 }
 
+interface ResolverIndex {
+  options: TransformOptions;
+  hrefToSlug: Map<string, string>;
+}
+
+function createResolverIndex(data: GraphData, currentSlug: string): ResolverIndex {
+  const allSlugs = Object.keys(data) as FullSlug[];
+  const options: TransformOptions = { strategy: "shortest", allSlugs };
+  const hrefToSlug = new Map<string, string>();
+
+  // Use Quartz's matcher for each key so the href map matches exactly what
+  // transformLink produces for a resolved target (including folder indexes).
+  for (const key of allSlugs) {
+    const href = transformLink(currentSlug as FullSlug, key, options).split("#")[0] ?? "";
+    hrefToSlug.set(href, key);
+  }
+
+  return { options, hrefToSlug };
+}
+
 export function createSlugResolver(
   data: GraphData,
   currentSlug: string,
   onUnresolved?: (slug: string) => void,
 ): SlugResolver {
-  const keyByNormalised = new Map<string, string>();
-  for (const key of Object.keys(data)) {
-    const normalised = normaliseSlug(key);
-    if (!keyByNormalised.has(normalised)) keyByNormalised.set(normalised, key);
-  }
+  const index = createResolverIndex(data, currentSlug);
 
   return {
     resolve(text) {
@@ -117,7 +150,8 @@ export function createSlugResolver(
           continue;
         }
 
-        const actual = keyByNormalised.get(normaliseSlug(segment.slug));
+        const resolvedHref = transformLink(currentSlug as FullSlug, segment.slug, index.options);
+        const actual = index.hrefToSlug.get(resolvedHref.split("#")[0] ?? resolvedHref);
         if (actual === undefined) {
           onUnresolved?.(segment.slug);
           resolved.push({
@@ -128,17 +162,14 @@ export function createSlugResolver(
         }
 
         const title = data[actual]?.title;
-        const label =
-          segment.label ??
-          (title !== undefined && title.length > 0 ? title : fallbackLabel(segment.slug));
-        const href = `${relativeUrl(currentSlug, actual)}${segment.anchor ? `#${segment.anchor}` : ""}`;
-
         resolved.push({
           kind: "link",
           slug: actual,
           ...(segment.anchor !== undefined ? { anchor: segment.anchor } : {}),
-          label,
-          href,
+          label:
+            segment.label ??
+            (title !== undefined && title.length > 0 ? title : fallbackLabel(segment.slug)),
+          href: `${resolvedHref}${segment.anchor ? `#${segment.anchor}` : ""}`,
         });
       }
       return resolved;

@@ -140,9 +140,21 @@ declare function simplifySlug(slug: string): string;
  */
 declare function relativeUrl(currentSlug: string, targetSlug: string): string;
 /**
- * Resolve wikilink text against the content index.
+ * Resolve wikilink text against the content index using Quartz's own link
+ * matcher.
  *
- * Matching is exact after normalising both the link target and each index key.
+ * `transformLink` from @quartz-community/utils is the same utility crawl-links
+ * uses. With strategy "shortest" it applies Quartz's filename/path resolution
+ * (unique basename, folder/index, path suffix) and returns the href relative to
+ * the current page. The content index is keyed by slug, so build an href -> key
+ * map once per resolver.
+ *
+ * This intentionally does not use display titles, aliases, or permalinks: those
+ * are not part of the runtime content index (aliases/permalinks are build-time
+ * concepts), and fact links are filenames/partial paths. Ambiguous targets fall
+ * back to a literal href in transformLink; if that href is not a content-index
+ * key, the target remains unresolved.
+ *
  * Unresolved targets become text segments (the caller renders them without a link)
  * and report the raw slug through `onUnresolved` so the client can warn once per
  * page load. Link targets with `#anchors` keep the anchor on the href but the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { resolveRelative } from "@quartz-community/utils";
-import { createSlugResolver, normaliseSlug, relativeUrl } from "../src/slugs";
+import { createSlugResolver, normaliseSlug, relativeUrl, resolvedSlugs } from "../src/slugs";
 import { assertFullSlug } from "./helpers";
 
 describe("normaliseSlug", () => {
@@ -196,11 +196,148 @@ describe("createSlugResolver", () => {
     });
   });
 
-  it("returns resolved page keys without anchors", async () => {
-    const { resolvedSlugs } = await import("../src/slugs");
+  it("returns resolved page keys without anchors", () => {
     const resolver = createSlugResolver(data, "index");
     expect(resolvedSlugs(resolver, "[[Notes/Foo#Top|Foo]] and [[Missing/X]]")).toEqual([
       "notes/foo",
+    ]);
+  });
+});
+
+describe("createSlugResolver page-name and filename fallbacks", () => {
+  const folderData = {
+    index: { slug: "index", title: "Home", links: [] as string[] },
+    "characters/atiri": { slug: "characters/atiri", title: "Atiri", links: [] as string[] },
+    "places/mount-aemi": { slug: "places/mount-aemi", title: "Mount Aemi", links: [] as string[] },
+  };
+
+  it("resolves a bare page name to its slugged key in a subfolder", () => {
+    const resolver = createSlugResolver(folderData, "index");
+    const [segment] = resolver.resolve("[[Atiri]]");
+
+    expect(segment).toEqual({
+      kind: "link",
+      slug: "characters/atiri",
+      label: "Atiri",
+      href: "./characters/atiri",
+    });
+  });
+
+  it("resolves a filename when its display title differs from the slug", () => {
+    const data = {
+      index: { slug: "index", title: "Home", links: [] as string[] },
+      "characters/atimo": { slug: "characters/atimo", title: "Atiri", links: [] as string[] },
+    };
+    const resolver = createSlugResolver(data, "index");
+    const [segment] = resolver.resolve("[[atimo]]");
+
+    expect(segment).toEqual({
+      kind: "link",
+      slug: "characters/atimo",
+      label: "Atiri",
+      href: "./characters/atimo",
+    });
+  });
+
+  it("resolves apostrophe titles through the same normalisation", () => {
+    const data = {
+      index: { slug: "index", title: "Home", links: [] as string[] },
+      "books/ellowen's-book": {
+        slug: "books/ellowen's-book",
+        title: "Ellowen's Book",
+        links: [] as string[],
+      },
+    };
+    const resolver = createSlugResolver(data, "index");
+    const [segment] = resolver.resolve("[[Ellowen's Book]]");
+
+    expect(segment).toMatchObject({ kind: "link", slug: "books/ellowen's-book" });
+  });
+
+  it("resolves a folder-scoped name to the page in that folder", () => {
+    const data = {
+      index: { slug: "index", title: "Home", links: [] as string[] },
+      "characters/atiri": { slug: "characters/atiri", title: "Atiri", links: [] as string[] },
+    };
+    const resolver = createSlugResolver(data, "index");
+    const [segment] = resolver.resolve("[[Characters/Atiri]]");
+
+    expect(segment).toEqual({
+      kind: "link",
+      slug: "characters/atiri",
+      label: "Atiri",
+      href: "./characters/atiri",
+    });
+  });
+
+  it("does not resolve a permalink key from its display title at runtime", () => {
+    const data = {
+      index: { slug: "index", title: "Home", links: [] as string[] },
+      "custom-slug": {
+        slug: "custom-slug",
+        title: "",
+        links: [] as string[],
+        filePath: "characters/Atiri.md",
+      },
+    };
+    const resolver = createSlugResolver(data, "index");
+    const [segment] = resolver.resolve("[[Atiri]]");
+
+    expect(segment).toEqual({ kind: "text", value: "Atiri" });
+  });
+
+  it("falls back to the root page when a bare basename is ambiguous", () => {
+    const data = {
+      index: { slug: "index", title: "Home", links: [] as string[] },
+      atiri: { slug: "atiri", title: "Root Atiri", links: [] as string[] },
+      "characters/atiri": { slug: "characters/atiri", title: "Atiri", links: [] as string[] },
+    };
+    const resolver = createSlugResolver(data, "index");
+    const [segment] = resolver.resolve("[[Atiri]]");
+
+    expect(segment).toMatchObject({ kind: "link", slug: "atiri", label: "Root Atiri" });
+  });
+
+  it("resolves a partial path and .md suffix", () => {
+    const data = {
+      index: { slug: "index", title: "Home", links: [] as string[] },
+      "characters/places/atiri": {
+        slug: "characters/places/atiri",
+        title: "Deep Atiri",
+        links: [] as string[],
+      },
+    };
+    const resolver = createSlugResolver(data, "index");
+    const [segment] = resolver.resolve("[[Places/Atiri.md]]");
+
+    expect(segment).toEqual({
+      kind: "link",
+      slug: "characters/places/atiri",
+      label: "Deep Atiri",
+      href: "./characters/places/atiri",
+    });
+  });
+
+  it("leaves ambiguous bare names unresolved instead of guessing", () => {
+    const data = {
+      index: { slug: "index", title: "Home", links: [] as string[] },
+      "a/atiri": { slug: "a/atiri", title: "Alpha", links: [] as string[] },
+      "b/atiri": { slug: "b/atiri", title: "Beta", links: [] as string[] },
+    };
+    const unresolved: string[] = [];
+    const resolver = createSlugResolver(data, "index", (slug) => unresolved.push(slug));
+    const segments = resolver.resolve("[[Atiri]]");
+
+    expect(segments).toEqual([{ kind: "text", value: "Atiri" }]);
+    expect(unresolved).toEqual(["Atiri"]);
+    expect(resolvedSlugs(resolver, "[[Atiri]]")).toEqual([]);
+  });
+
+  it("includes filename-resolved pages in graph edges", () => {
+    const resolver = createSlugResolver(folderData, "index");
+    expect(resolvedSlugs(resolver, "[[Atiri]] and [[Mount Aemi]]")).toEqual([
+      "characters/atiri",
+      "places/mount-aemi",
     ]);
   });
 });

@@ -43,6 +43,20 @@ The same selection is used to add today's resolved page slugs to the `index` ent
 content index, so the local and global graphs show daily-changing edges from the front page. With
 `linkFactsTogether: true`, pages cited within the same fact are also linked to each other.
 
+Targets are matched with Quartz's own link matcher (`transformLink` from
+`@quartz-community/utils`, the same primitive crawl-links uses) against content-index keys, so
+`[[Atiri]]` resolves to `characters/atiri`, partial paths and `.md` suffixes work, and a filename
+resolves even when its display title differs from its slug. If several pages share a bare name and
+there is no unique match, the target stays unresolved rather than guessing; those remain plain
+text and are excluded from edges. Display titles, aliases, and permalinks are not used at runtime:
+the content index does not contain them, and resolving them would require a build-time precompile.
+
+`@quartz-community/obsidian-flavored-markdown` (OFM) and `@quartz-community/crawl-links` are
+build-time Quartz transformers: they need the build context (files, aliases, permalinks) and cannot
+resolve a runtime fact deck in the browser. This plugin therefore does not import them client-side;
+it uses `@quartz-community/utils`'s `transformLink`, the same link matcher, so the daily deck can
+change without a rebuild. Full alias/permalink resolution is a build-time concern (see below).
+
 ### Install
 
 This package is a Quartz community plugin. Build it and install/register it the same way you would
@@ -205,6 +219,11 @@ Component-only plugins receive config options through Quartz's `init(options)` h
 - The daily deck's leftover facts wait for the next cycle (documented above); facts with future `from`
   are simply ineligible until that day.
 - Unresolved wikilinks render as text (no broken links) and are excluded from edges.
+- Wikilink resolution uses Quartz's `transformLink` (from `@quartz-community/utils`) against
+  content-index keys, so filenames, partial paths, `.md` suffixes, and the root fallback for an
+  ambiguous bare name work. Display titles are not keys; aliases/permalinks that exist only in
+  page frontmatter are not in the content index and cannot be resolved at runtime. For those,
+  use Quartz's build-time link resolution or add the alias to the index.
 - There is no server-side/SSR rendering; the list appears after the client script runs.
 
 ## Build and Distribution
